@@ -21,6 +21,6 @@ setuptools.setup(
     install_requires=[
         "Django<7",
         "dnspython<3",
-        "psycopg[c]",
+        "standard-nntplib",
     ]
 )
