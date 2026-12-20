@@ -4,7 +4,7 @@
 
 """git pre-commit checks."""
 
-__version__ = '0.03 (2018-08-13)'
+__version__ = '0.04 (2019-03-04)'
 
 import argparse
 import ast
@@ -56,6 +56,10 @@ standard = true
 [c]
 """
 
+USE_SHELL = sys.platform == 'win32'
+NEWLINE = '\r\n' if sys.platform == 'win32' else '\n'
+
+
 try:
     CONFIG_DEFAULTS = CONFIG_DEFAULTS.decode('ascii')
 except AttributeError:
@@ -81,8 +85,12 @@ def check_text(config, section, targets):
             if b"\t" in target.contents:
                 target.problems.append("contains tabs")
         if config.getboolean(section, 'ban-cr'):
-            if b"\r" in target.contents:
-                target.problems.append('contains \\r')
+            if NEWLINE == '\r\n':
+                if re.match(r'\r(?!\n)'.encode('ascii'), target.contents):
+                    target.problems.append('contains bare \\r')
+            else:
+                if b"\r" in target.contents:
+                    target.problems.append('contains \\r')
         if config.getboolean(section, 'ban-trailing-whitespace'):
             if re.search(br'[ \t]$', target.contents, re.MULTILINE):
                 target.problems.append("trailing whitespace")
@@ -105,7 +113,7 @@ def check_python(config, section, targets):
                 target.problems.append(str(exc))
     if config.getboolean(section, 'flake8'):
         try:
-            subprocess.check_output(['flake8', '--version'])
+            subprocess.check_output(['flake8', '--version'], shell=USE_SHELL)
         except (OSError, subprocess.CalledProcessError):
             raise CheckError(
                 'Cannot run flake8 - is the virtualenv enabled?')
@@ -113,7 +121,8 @@ def check_python(config, section, targets):
             for line in subprocess.check_output(
                     ['flake8', '--max-line-length=999', '--format=pylint',
                      '--exit-zero', '--'] +
-                    [target.filename for target in targets]).decode(
+                    [target.filename for target in targets],
+                    shell=USE_SHELL).decode(
                         'iso-8859-1').split('\n'):
                 match = re.match(r'^(.*):\d+: ', line)
                 if match:
@@ -138,14 +147,15 @@ def check_javascript(config, section, targets):
     check_text(config, section, targets)
     if config.getboolean(section, 'standard'):
         try:
-            subprocess.check_output(['standard', '--version'])
+            subprocess.check_output(
+                ['standard', '--version'], shell=USE_SHELL)
         except (OSError, subprocess.CalledProcessError):
             raise CheckError('Cannot run \'standard\' - is it installed?')
         try:
             output = subprocess.check_output(
                 ['standard', '--'] +
                 [target.filename for target in targets],
-                stderr=subprocess.STDOUT)
+                stderr=subprocess.STDOUT, shell=USE_SHELL)
         except subprocess.CalledProcessError as exc:
             output = exc.output
         for line in output.decode('iso-8859-1').split('\n'):
@@ -168,16 +178,16 @@ def getConfig(config_file, overrides=None):
         config.read_file(io.StringIO(CONFIG_DEFAULTS))
     else:
         config.readfp(io.StringIO(CONFIG_DEFAULTS))
-    if not config_file.startswith('/') and os.getcwd() != '/':
-      for up in range(len(os.getcwd().split('/'))):
-        try:
-          os.stat('../' * up + config_file)
-          config_file = '../' * up + config_file
-          break
-        except OSError as exc:
-          if exc.errno == errno.ENOENT:
-            continue
-          raise
+    if not config_file.startswith('/'):
+        for up in range(len(os.getcwd().split(os.sep))):
+            try:
+                os.stat((os.pardir + os.sep) * up + config_file)
+                config_file = (os.pardir + os.sep) * up + config_file
+                break
+            except OSError as exc:
+                if exc.errno == errno.ENOENT:
+                    continue
+                raise
     config.read(config_file)
     for override in overrides or ():
         option, value = override.split('=', 1)
