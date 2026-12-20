@@ -190,7 +190,7 @@ class Election(models.Model):
 
     class Meta:
         ordering = ("-cfv_date",)
-        index_together = ("status", "result_date")
+        indexes = [models.Index(fields=["status", "result_date"])]
 
     def __str__(self):
         return self.title
