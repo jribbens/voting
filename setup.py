@@ -10,17 +10,17 @@ setuptools.setup(
     author="Jon Ribbens",
     author_email="jon-voting@unequivocal.eu",
     url="https://github.com/jribbens/voting",
-    license="MIT",
+    license="MIT-Modern-Variant",
     py_modules=["voting"],
     classifiers=[
         "Development Status :: 4 - Beta",
-        "Framework :: Django :: 4.2",
-        "License :: OSI Approved :: MIT License",
+        "Framework :: Django :: 6.1",
         "Operating System :: OS Independent",
         "Programming Language :: Python :: 3 :: Only",
     ],
     install_requires=[
-        "Django<4.3",
+        "Django<7",
         "dnspython<3",
+        "psycopg[c]",
     ]
 )
